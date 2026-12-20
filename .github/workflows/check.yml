@@ -12,7 +12,7 @@ on:
       max_nodes:
         description: '最多检测多少个节点（默认 150 保护 CF 免费额度，0 = 全部）'
         required: false
-        default: '80'
+        default: '200'
       concurrency:
         description: '并发数（建议 16–24，过高易触发 Worker 限流）'
         required: false
@@ -64,11 +64,11 @@ jobs:
           CHECK_WORKER: "https://${{ secrets.DOMAIN }}/check?token=${{ secrets.CHECK_TOKEN }}&sstp=vpn:vpn@"
           CHECK_CONCURRENCY: ${{ github.event.inputs.concurrency || '16' }}
           CHECK_TIMEOUT: ${{ github.event.inputs.timeout || '25' }}
-          MAX_CHECK_NODES: ${{ github.event.inputs.max_nodes || '80' }}
+          MAX_CHECK_NODES: ${{ github.event.inputs.max_nodes || '200' }}
           CHECK_RETRIES: '1'
           EDGE_PER_NODE: '2'
-          MAX_RESIDENTIAL_PER_COUNTRY: '15'
-          MAX_DATACENTER_PER_COUNTRY: '5'
+          MAX_RESIDENTIAL_PER_COUNTRY: '10'
+          MAX_DATACENTER_PER_COUNTRY: '3'
           MIN_SUCCESS_RATIO: '0'
         run: python vpngate.py
 
