@@ -1212,7 +1212,7 @@ def build_nodes_text(data: dict[str, Any], edge_hosts: list[str], cfg: Config) -
             and (n.get("exit") or {}).get("is_datacenter") is False
             and str((n.get("exit") or {}).get("country_code") or "").upper() == code.upper()
             and n.get("latency_ms") is not None
-            and n.get("latency_ms") <= 5000
+            and n.get("latency_ms") <= 2500
         ]
         res_picked = (
             residential
