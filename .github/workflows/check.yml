@@ -5,18 +5,18 @@ name: VPN Gate Node Check
 # 单次检测约消耗 150~200 次请求（全天仅占 ~2%）；仓库连续 60 天无提交会自动暂停定时任务。
 
 on:
-  # schedule:
-  #   - cron: '0 */2 * * *'
+  schedule:
+    - cron: '0 */4 * * *'
   workflow_dispatch:
     inputs:
       max_nodes:
         description: '最多检测多少个节点（默认 150 保护 CF 免费额度，0 = 全部）'
         required: false
-        default: '150'
+        default: '80'
       concurrency:
         description: '并发数（建议 16–24，过高易触发 Worker 限流）'
         required: false
-        default: '20'
+        default: '16'
       timeout:
         description: '单节点检测超时（秒）'
         required: false
@@ -51,23 +51,32 @@ jobs:
       - name: Validate worker secret
         env:
           DOMAIN: ${{ secrets.DOMAIN }}
+          CHECK_TOKEN: ${{ secrets.CHECK_TOKEN }}
         run: |
-          if [ -z "${DOMAIN}" ]; then
-            echo "::error::未配置检测地址。请在仓库 Settings → Secrets and variables → Actions 中新增 Secret：DOMAIN（只填 Worker 的 host，例如 abc.workers.dev）"
+          if [ -z "${DOMAIN}" ] || [ -z "${CHECK_TOKEN}" ]; then
+            echo "::error::未配置检测地址或 Token。请在仓库 Settings → Secrets and variables → Actions 中新增 Secret：DOMAIN 与 CHECK_TOKEN"
             exit 1
           fi
-          echo "检测域名已配置：${DOMAIN}"
+          echo "检测配置已就绪"
 
       - name: Run pipeline
         env:
-          CHECK_WORKER: "https://${{ secrets.DOMAIN }}/check?sstp=vpn:vpn@"
-          CHECK_CONCURRENCY: ${{ github.event.inputs.concurrency || '20' }}
+          CHECK_WORKER: "https://${{ secrets.DOMAIN }}/check?token=${{ secrets.CHECK_TOKEN }}&sstp=vpn:vpn@"
+          CHECK_CONCURRENCY: ${{ github.event.inputs.concurrency || '16' }}
           CHECK_TIMEOUT: ${{ github.event.inputs.timeout || '25' }}
-          MAX_CHECK_NODES: ${{ github.event.inputs.max_nodes || '150' }}
+          MAX_CHECK_NODES: ${{ github.event.inputs.max_nodes || '80' }}
           CHECK_RETRIES: '1'
-          EDGE_PER_NODE: '3'
+          EDGE_PER_NODE: '2'
+          MAX_RESIDENTIAL_PER_COUNTRY: '15'
+          MAX_DATACENTER_PER_COUNTRY: '5'
           MIN_SUCCESS_RATIO: '0'
         run: python vpngate.py
+
+      - name: Keep nodes.txt only
+        run: |
+          rm -f public/data.json public/index.html
+          ls -la public
+          test -s public/nodes.txt
 
       - name: Ensure GitHub Pages is enabled
         env:
@@ -135,4 +144,3 @@ jobs:
       - name: Show site URL
         run: |
           echo "订阅地址：https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/nodes.txt"
-          echo "仪表盘：  https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/"
