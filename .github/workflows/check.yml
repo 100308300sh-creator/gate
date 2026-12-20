@@ -6,7 +6,7 @@ name: VPN Gate Node Check
 
 on:
   schedule:
-    - cron: '0 */4 * * *'
+    - cron: '0 */2 * * *'
   workflow_dispatch:
     inputs:
       max_nodes:
@@ -67,7 +67,7 @@ jobs:
           MAX_CHECK_NODES: ${{ github.event.inputs.max_nodes || '200' }}
           CHECK_RETRIES: '1'
           EDGE_PER_NODE: '2'
-          MAX_RESIDENTIAL_PER_COUNTRY: '10'
+          MAX_RESIDENTIAL_PER_COUNTRY: '6'
           MAX_DATACENTER_PER_COUNTRY: '3'
           MIN_SUCCESS_RATIO: '0'
         run: python vpngate.py
