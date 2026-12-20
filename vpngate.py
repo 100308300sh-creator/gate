@@ -734,11 +734,19 @@ def dedupe_nodes(nodes: Iterable[Node]) -> list[Node]:
 
 
 def prioritize(nodes: list[Node]) -> list[Node]:
-    """按 Ping 升序、Score 降序预排序，让抽样先测质量更好的节点。"""
-    return sorted(
-        nodes,
-        key=lambda n: (n.ping is None, n.ping or 0, -(n.score or 0), n.host),
-    )
+    """按国家轮流抽样（美国/新加坡优先），避免单一国家占满检测名额。"""
+    preferred = ["US", "SG", "JP", "KR", "TW", "HK", "TH", "VN", "MY", "ID", "PH", "IN", "GB", "DE", "FR", "NL", "CA", "AU", "NZ", "RU"]
+    groups: dict[str, list[Node]] = {}
+    for node in sorted(nodes, key=lambda n: (n.ping is None, n.ping or 0, -(n.score or 0), n.host)):
+        groups.setdefault((node.country_code or "??").upper(), []).append(node)
+    order = [code for code in preferred if code in groups]
+    order += sorted(code for code in groups if code not in preferred)
+    result: list[Node] = []
+    while any(groups.values()):
+        for code in order:
+            if groups[code]:
+                result.append(groups[code].pop(0))
+    return result
 
 
 # ---------------------------------------------------------------------------
