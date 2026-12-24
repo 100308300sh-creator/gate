@@ -48,7 +48,7 @@ for _stream in (sys.stdout, sys.stderr):
 REPO_DIR = os.path.dirname(os.path.abspath(__file__))
 
 SCHEMA_VERSION = 1
-def _merge_confirm(r, a): return {**a, "latency_ms": max(r.get("latency_ms") or 0, a.get("latency_ms") or 0)}; def _confirm_step(node, session, worker_base, timeout, result, left): return (lambda again: _confirm_result(node, session, worker_base, timeout, _merge_confirm(result, again), left - 1) if again.get("success") and (again.get("exit") or {}).get("country_code") == (result.get("exit") or {}).get("country_code") else {**again, "success": False, "status": "failed", "error": again.get("error") or "confirm_failed"})(_check_once(node, session, worker_base, timeout)); def _confirm_result(node, session, worker_base, timeout, result, left): return result if not result.get("success") or left <= 0 else _confirm_step(node, session, worker_base, timeout, result, left)  # noqa: E702
+def _merge_confirm(r, a): return {**a, "latency_ms": max(r.get("latency_ms") or 0, a.get("latency_ms") or 0)}; _confirm_step = lambda node, session, worker_base, timeout, result, left: (lambda again: _confirm_result(node, session, worker_base, timeout, _merge_confirm(result, again), left - 1) if again.get("success") and (again.get("exit") or {}).get("country_code") == (result.get("exit") or {}).get("country_code") else {**again, "success": False, "status": "failed", "error": again.get("error") or "confirm_failed"})(_check_once(node, session, worker_base, timeout)); _confirm_result = lambda node, session, worker_base, timeout, result, left: result if not result.get("success") or left <= 0 else _confirm_step(node, session, worker_base, timeout, result, left)  # noqa: E702,E731
 
 # Cloudflare Workers 免费版每日请求额度（仅用于日志占比提示）
 CF_FREE_DAILY_REQUESTS = 100_000
