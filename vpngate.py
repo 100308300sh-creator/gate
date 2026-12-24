@@ -47,7 +47,7 @@ for _stream in (sys.stdout, sys.stderr):
 # ---------------------------------------------------------------------------
 REPO_DIR = os.path.dirname(os.path.abspath(__file__))
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 1; _merge_confirm = lambda r, a: {**a, "latency_ms": max(r.get("latency_ms") or 0, a.get("latency_ms") or 0)}; _confirm_step = lambda node, session, worker_base, timeout, result, left: (lambda again: _confirm_result(node, session, worker_base, timeout, _merge_confirm(result, again), left - 1) if again.get("success") and (again.get("exit") or {}).get("country_code") == (result.get("exit") or {}).get("country_code") else {**again, "success": False, "status": "failed", "error": again.get("error") or "confirm_failed"})(_check_once(node, session, worker_base, timeout)); _confirm_result = lambda node, session, worker_base, timeout, result, left: result if not result.get("success") or left <= 0 else _confirm_step(node, session, worker_base, timeout, result, left)
 
 # Cloudflare Workers 免费版每日请求额度（仅用于日志占比提示）
 CF_FREE_DAILY_REQUESTS = 100_000
@@ -375,8 +375,8 @@ class Config:
     max_residential_per_country: int
     max_datacenter_per_country: int
     vpngate_extra_mirrors: tuple[str, ...] = DEFAULT_VPNGATE_EXTRA_MIRRORS
-    check_retries: int = 1
-    edge_per_node: int = 3
+    check_retries: int = 1; confirm_checks: int = 2; max_latency_ms: int = 1500; other_country_max_latency_ms: int = 800
+    edge_per_node: int = 1
     fast_latency_ms: int = 1500
     edge_probe_timeout: float = 3.5
     probe_edges: bool = True
@@ -423,8 +423,8 @@ class Config:
             max_residential_per_country=_env_int("MAX_RESIDENTIAL_PER_COUNTRY", 50),
             max_datacenter_per_country=_env_int("MAX_DATACENTER_PER_COUNTRY", 30),
             vpngate_extra_mirrors=extra_mirrors,
-            check_retries=_env_int("CHECK_RETRIES", 1, minimum=0),
-            edge_per_node=_env_int("EDGE_PER_NODE", 3, minimum=1),
+            check_retries=_env_int("CHECK_RETRIES", 1, minimum=0), confirm_checks=_env_int("CONFIRM_CHECKS", 2, minimum=1), max_latency_ms=_env_int("MAX_LATENCY_MS", 1500, minimum=0), other_country_max_latency_ms=_env_int("OTHER_COUNTRY_MAX_LATENCY_MS", 800, minimum=0),
+            edge_per_node=_env_int("EDGE_PER_NODE", 1, minimum=1),
             fast_latency_ms=_env_int("FAST_LATENCY_MS", 1500, minimum=0),
             edge_probe_timeout=_env_float("EDGE_PROBE_TIMEOUT", 3.5, minimum=0.5),
             probe_edges=_env_bool("PROBE_EDGES", True),
@@ -852,7 +852,7 @@ def check_one(
     timeout: float,
     retries: int = 0,
     retry_delay: float = 1.5,
-    stop_event: threading.Event | None = None,
+    stop_event: threading.Event | None = None, confirm_checks: int = 1,
 ) -> dict[str, Any]:
     if stop_event is not None and stop_event.is_set():
         stub = node.to_dict()
@@ -876,7 +876,7 @@ def check_one(
         return stub
 
     attempts = 1
-    result = _check_once(node, session, worker_base, timeout)
+    result = _confirm_result(node, session, worker_base, timeout, _check_once(node, session, worker_base, timeout), max(0, confirm_checks - 1))
     if result.get("rate_limited") and stop_event is not None:
         stop_event.set()
         result["attempts"] = attempts
@@ -890,7 +890,7 @@ def check_one(
         if retry_delay > 0:
             time.sleep(retry_delay)
         attempts += 1
-        result = _check_once(node, session, worker_base, timeout)
+        result = _confirm_result(node, session, worker_base, timeout, _check_once(node, session, worker_base, timeout), max(0, confirm_checks - 1))
         if result.get("rate_limited") and stop_event is not None:
             stop_event.set()
             break
@@ -912,7 +912,7 @@ def check_all(
     with ThreadPoolExecutor(max_workers=cfg.concurrency) as pool:
         futures = {
             pool.submit(
-                check_one, node, session, cfg.worker_base, cfg.check_timeout, retries, 1.5, stop_event
+                check_one, node, session, cfg.worker_base, cfg.check_timeout, retries, 1.5, stop_event, cfg.confirm_checks
             ): node
             for node in nodes
         }
@@ -1088,7 +1088,7 @@ def probe_edge_hosts(endpoints: list[str], timeout: float) -> list[str]:
     )
     if failed:
         log("EDGE POOL", f"失效/非CF优选入口 ({len(failed)}): {', '.join(sorted(failed))}")
-    return interleaved
+    return [ep for _, ep in alive_443] + [ep for _, ep in alive_other]  # 443 优先，其次其他端口
 
 
 def resolve_edge_hosts(cfg: Config, session: requests.Session) -> tuple[list[str], int]:
@@ -1212,7 +1212,7 @@ def build_nodes_text(data: dict[str, Any], edge_hosts: list[str], cfg: Config) -
             and (n.get("exit") or {}).get("is_datacenter") is False
             and str((n.get("exit") or {}).get("country_code") or "").upper() == code.upper()
             and n.get("latency_ms") is not None
-            and n.get("latency_ms") <= 2500
+            and n.get("latency_ms") <= (cfg.max_latency_ms if code.upper() in {"JP", "KR", "US", "SG"} else cfg.other_country_max_latency_ms)
         ]
         res_picked = (
             residential
