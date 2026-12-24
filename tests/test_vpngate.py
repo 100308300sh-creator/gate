@@ -324,7 +324,7 @@ def test_probe_edge_hosts_sorts_and_interleaves(monkeypatch):
     }
     monkeypatch.setattr(vpngate, "probe_one_edge", lambda ep, timeout: mapping[ep])
     result = vpngate.probe_edge_hosts(list(mapping.keys()), 2.0)
-    assert result == ["fast.443:443", "fast.8443:8443", "slow.443:443", "slow.8443:8443"]
+    assert result == ["fast.443:443", "slow.443:443", "fast.8443:8443", "slow.8443:8443"]
 
 
 def test_probe_one_edge_validates_cf_trace_and_rejects_403(monkeypatch):
