@@ -48,7 +48,7 @@ for _stream in (sys.stdout, sys.stderr):
 REPO_DIR = os.path.dirname(os.path.abspath(__file__))
 
 SCHEMA_VERSION = 1
-_merge_confirm = lambda r, a: a; _confirm_step = lambda node, session, worker_base, timeout, result, left: (lambda again: _confirm_result(node, session, worker_base, timeout, _merge_confirm(result, again), left - 1) if again.get("success") and (again.get("exit") or {}).get("country_code") == (result.get("exit") or {}).get("country_code") else {**again, "success": False, "status": "failed", "error": again.get("error") or "confirm_failed"})(_check_once(node, session, worker_base, timeout)); _confirm_result = lambda node, session, worker_base, timeout, result, left: result if not result.get("success") or left <= 0 else _confirm_step(node, session, worker_base, timeout, result, left); _fallback_nodes = lambda data, edge_hosts, cfg: (setattr(cfg, "max_latency_ms", 2500), setattr(cfg, "other_country_max_latency_ms", 2500), build_nodes_text(data, edge_hosts, cfg))[2]  # noqa: E702,E731
+_merge_confirm = lambda r, a: a; _confirm_step = lambda node, session, worker_base, timeout, result, left: (lambda again: _confirm_result(node, session, worker_base, timeout, _merge_confirm(result, again), left - 1) if again.get("success") and (again.get("exit") or {}).get("country_code") == (result.get("exit") or {}).get("country_code") else {**again, "success": False, "status": "failed", "error": again.get("error") or "confirm_failed"})(_check_once(node, session, worker_base, timeout)); _confirm_result = lambda node, session, worker_base, timeout, result, left: result if not result.get("success") or left <= 0 else _confirm_step(node, session, worker_base, timeout, result, left); _fallback_nodes = lambda data, edge_hosts, cfg: (object.__setattr__(cfg, "max_latency_ms", 2500), object.__setattr__(cfg, "other_country_max_latency_ms", 2500), build_nodes_text(data, edge_hosts, cfg))[2]  # noqa: E702,E731
 
 # Cloudflare Workers 免费版每日请求额度（仅用于日志占比提示）
 CF_FREE_DAILY_REQUESTS = 100_000
@@ -1261,7 +1261,7 @@ def build_nodes_text(data: dict[str, Any], edge_hosts: list[str], cfg: Config) -
                 suffix = f"-线{line_idx}" if len(picked_entries) > 1 else ""
                 remark = sanitize_remark(f"{name}-{kind}-{counters[kind_key]:02d}{suffix}")
                 lines.append(f"{entry}#{remark}${link}")
-    return "\n".join(lines) + ("\n" if lines else "")
+    return "\n".join(lines) + ("\n" if lines else "") if lines or cfg.max_latency_ms >= 2500 else _fallback_nodes(data, edge_hosts, cfg)
 
 
 def atomic_write_text(path: str, text: str) -> None:
