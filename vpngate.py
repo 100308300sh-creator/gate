@@ -1261,7 +1261,7 @@ def build_nodes_text(data: dict[str, Any], edge_hosts: list[str], cfg: Config) -
                 suffix = f"-线{line_idx}" if len(picked_entries) > 1 else ""
                 remark = sanitize_remark(f"{name}-{kind}-{counters[kind_key]:02d}{suffix}")
                 lines.append(f"{entry}#{remark}${link}")
-    return "\n".join(lines) + ("\n" if lines else "") if lines or cfg.max_latency_ms >= 2500 else _fallback_nodes(data, edge_hosts, cfg)
+    return "\n".join(lines) + ("\n" if lines else "") if len(lines) >= 6 or cfg.max_latency_ms >= 2500 else _fallback_nodes(data, edge_hosts, cfg)
 
 
 def atomic_write_text(path: str, text: str) -> None:
