@@ -66,7 +66,7 @@ jobs:
           CHECK_TIMEOUT: ${{ github.event.inputs.timeout || '25' }}
           MAX_CHECK_NODES: ${{ github.event.inputs.max_nodes || '200' }}
           CHECK_RETRIES: '1'
-          EDGE_PER_NODE: '2'
+          EDGE_PER_NODE: '1'
           MAX_RESIDENTIAL_PER_COUNTRY: '6'
           MAX_DATACENTER_PER_COUNTRY: '3'
           MIN_SUCCESS_RATIO: '0'
